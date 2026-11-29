@@ -1,0 +1,10 @@
+{
+  "description": "Ajuda pais e responsáveis a encontrar escolas particulares e comparar mensalidades, localização, etapas e turnos para escolher com mais informação.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
