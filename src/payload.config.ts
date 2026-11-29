@@ -12,6 +12,8 @@ import { Escolas, Mensalidades } from './collections/Escolas'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+process.env.FIGMA_EID = process.env.FIGMA_EID || 'production'
+
 export default buildFigmaConfig({
   admin: {
     user: Admins.slug,
@@ -41,5 +43,7 @@ export default buildFigmaConfig({
     defaultLocale: 'en',
   },
   plugins: [mcpPlugin({})],
-  figma: {},
+  figma: {
+    environmentId: process.env.FIGMA_EID,
+  },
 })
