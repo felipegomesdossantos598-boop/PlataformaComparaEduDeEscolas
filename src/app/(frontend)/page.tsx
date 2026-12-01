@@ -1,48 +1,47 @@
-import { unstable_cache } from 'next/cache'
-import { getPayloadClient } from '@/lib/payload'
+import { collection, getDocs, query, orderBy } from 'firebase/firestore'
+import { db } from '@/lib/firebase'
 import Catalog, { type School } from './catalog'
 
 export const dynamic = 'force-dynamic'
 
-const getCatalog = unstable_cache(
-  async () => {
-    try {
-      const payload = await getPayloadClient()
-      const [schools, fees] = await Promise.all([
-        payload.find({
-          collection: 'escolas',
-          overrideAccess: false,
-          depth: 1,
-          limit: 1000,
-          pagination: false,
-          sort: 'createdAt',
-        }),
-        payload.find({
-          collection: 'mensalidades',
-          overrideAccess: false,
-          depth: 0,
-          limit: 1000,
-          pagination: false,
-        }),
-      ])
+interface MensalidadeDoc {
+  serie?: string
+  turno?: string
+  valor?: number
+}
 
-      return schools.docs.map((school) => ({
-        ...school,
-        fees: fees.docs.filter(
-          (fee) =>
-            String(typeof fee.escola === 'object' ? fee.escola?.id : fee.escola) ===
-            String(school.id)
-        ),
-      })) as unknown as School[]
-    } catch (error) {
-      console.error('Erro ao carregar catálogo:', error)
-      return []
-    }
-  },
-  ['comparaedu-catalogo-v1'],
-  { tags: ['catalogo'] }
-)
+async function getCatalogFromFirestore(): Promise<School[]> {
+  try {
+    const q = query(collection(db, 'escolas'), orderBy('createdAt', 'asc'))
+    const snapshot = await getDocs(q)
+
+    return snapshot.docs.map((docSnap) => {
+      const data = docSnap.data()
+      const mensalidades: MensalidadeDoc[] = Array.isArray(data.mensalidades)
+        ? data.mensalidades
+        : []
+
+      const fees = mensalidades.map((m, index) => ({
+        id: `${docSnap.id}-fee-${index}`,
+        escola: docSnap.id,
+        serie: m.serie ?? '',
+        turno: m.turno ?? '',
+        valor: Number(m.valor) || 0,
+      }))
+
+      return {
+        id: docSnap.id,
+        ...data,
+        fees,
+      } as unknown as School
+    })
+  } catch (error) {
+    console.error('Erro ao carregar catálogo do Firestore:', error)
+    return []
+  }
+}
 
 export default async function HomePage() {
-  return <Catalog schools={await getCatalog()} />
+  const schools = await getCatalogFromFirestore()
+  return <Catalog schools={schools} />
 }
