@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app'
-import { getFirestore } from 'firebase/firestore'
+import { initializeFirestore, getFirestore } from 'firebase/firestore'
 import { getAuth } from 'firebase/auth'
 
 const firebaseConfig = {
@@ -14,5 +14,15 @@ const firebaseConfig = {
 // Evita reinicializar o Firebase durante hot-reload ou SSR no Next.js
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp()
 
-export const db = getFirestore(app)
+// Força long-polling para evitar travamentos/lentidão em redes que bloqueiam WebChannel/streaming
+export const db = (() => {
+  try {
+    return initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+    })
+  } catch {
+    return getFirestore(app)
+  }
+})()
+
 export const auth = getAuth(app)
